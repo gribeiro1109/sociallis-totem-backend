@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/data/
+.env
+.env.*
+!.env.example
+*.user
+*.suo
+.vs/
+.idea/
+artifacts/

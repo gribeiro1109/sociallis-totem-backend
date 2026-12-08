@@ -1,0 +1,12 @@
+**
+!global.json
+!src/
+!src/Sociallis.Totem.Api/
+!src/Sociallis.Totem.Api/**
+**/bin/
+**/obj/
+**/data/
+**/TestResults/
+**/.env*
+**/appsettings.*.json
+**/*.db*
