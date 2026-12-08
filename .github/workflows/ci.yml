@@ -1,0 +1,54 @@
+name: Backend CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restaurar dependências
+        run: dotnet restore Sociallis.Totem.slnx --locked-mode
+      - name: Executar testes
+        run: dotnet test Sociallis.Totem.slnx --configuration Release --no-restore
+
+      - name: Verificar imagem e prontidão
+        run: |
+          docker build --tag sociallis-totem-backend:ci .
+          container="$(docker run --detach --publish 127.0.0.1:5080:8080 \
+            --env ASPNETCORE_ENVIRONMENT=Development --env DevelopmentDemo__Enabled=true \
+            sociallis-totem-backend:ci)"
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          if ! curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
+            --max-time 3 --retry-max-time 15 http://127.0.0.1:5080/health/ready; then
+            docker logs "$container"
+            exit 1
+          fi
+
+      - name: Empacotar publicação
+        run: |
+          dotnet publish src/Sociallis.Totem.Api/Sociallis.Totem.Api.csproj --configuration Release \
+            --no-restore -p:UseAppHost=false --output artifacts/publish
+          tar -czf artifacts/sociallis-totem-backend.tar.gz -C artifacts/publish .
+          cd artifacts
+          sha256sum sociallis-totem-backend.tar.gz > sociallis-totem-backend.tar.gz.sha256
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sociallis-totem-backend-${{ github.sha }}
+          path: |
+            artifacts/sociallis-totem-backend.tar.gz
+            artifacts/sociallis-totem-backend.tar.gz.sha256
+          if-no-files-found: error
